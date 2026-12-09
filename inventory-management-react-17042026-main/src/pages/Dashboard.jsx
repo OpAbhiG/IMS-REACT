@@ -1,3 +1,4 @@
+import { apiFetch } from "../api";
 import PageHeader from "../components/PageHeader";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -30,10 +31,10 @@ const handleItemClick = (itemName) => {
   const [totalItems, setTotalItems] = useState(0);
   const [categoryData, setCategoryData] = useState([]);
 
-  const API_URL = import.meta.env.VITE_API_URL;
+  //const API_URL = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
-    fetch(`${API_URL}/api/assets`)
+    apiFetch('/api/assets')
       .then((res) => res.json())
       .then((data) => {
         console.log("Backend Data:", data);

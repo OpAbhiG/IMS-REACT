@@ -62,7 +62,8 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: true,
         field: "file"
-      }
+      },
+      hospitalId: { type: DataTypes.INTEGER, allowNull: false, field: "hospitalId" },
     },
     {
       tableName: "assets_item",  // must match your actual DB table

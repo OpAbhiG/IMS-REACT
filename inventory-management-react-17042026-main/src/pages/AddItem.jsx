@@ -1,4 +1,5 @@
 // import { useState } from 'react';
+import { apiFetch } from '../api';
 import { useState, useEffect } from 'react';
 
 import { useNavigate } from 'react-router-dom';
@@ -117,10 +118,10 @@ const [categories, setCategories] = useState([
 
     const API_URL = import.meta.env.VITE_API_URL;
     try {
-      const res = await fetch(`${API_URL}/api/assets`, {
-        method: "POST",
-        body: formData, // ❗ no headers
-      });
+      const res = await apiFetch('/api/assets', {
+    method: "POST",
+    body: formData,
+    });
 
       const data = await res.json();
       console.log("Saved:", data);

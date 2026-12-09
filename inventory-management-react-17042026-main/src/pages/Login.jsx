@@ -1,21 +1,34 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 export default function Login() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: '', password: '', hospital: '' });
   const [error, setError] = useState('');
+  const [hospitals, setHospitals] = useState([]);
+
+  useEffect(() => {
+    fetch(`${import.meta.env.VITE_API_URL}/api/hospitals`)
+      .then((r) => r.json())
+      .then(setHospitals)
+      .catch(() => setError('Could not load hospitals. Is the backend running?'));
+  }, []);
 
   const allowedUsers = [
-    { username: 'a@123', password: 'A@123', name: 'Administrator' },
-    { username: 'nilesh', password: 'Hvd@123', name: 'Nilesh' },
-    { username: 'komal', password: 'Hvd@123', name: 'Komal' },
-    { username: 'abhishek', password: 'Hvd@123', name: 'Abhishek' },
-    { username: 'pramod', password: 'Hvd@123', name: 'Pramod' },
-    { username: 'afhaan', password: 'Hvd@123', name: 'Afhaan' },
-    { username: 'kalpesh', password: 'Hvd@123', name: 'Kalpesh' },
-    { username: 'user', password: 'Hvd@123', name: 'User' },
-    { username: 'user1', password: 'Hvd@123', name: 'User 1' },
+    { username: 'a@123', password: 'A@123', name: 'Administrator',
+      hospitals: ['hv-desai', 'shankarsheth-sable', 'kantalaxmi-shah'] },
+    { username: 'nilesh', password: 'Hvd@123', name: 'Nilesh Sabale', hospitals: ['hv-desai'] },
+    { username: 'komal', password: 'Hvd@123', name: 'Komal Mane', hospitals: ['hv-desai'] },
+    { username: 'pramod', password: 'Hvd@123', name: 'Pramod Garad', hospitals: ['hv-desai'] },
+    { username: 'kalpesh', password: 'Hvd@123', name: 'Kalpesh', hospitals: ['hv-desai'] },
+    { username: 'affan', password: 'Hvd@123', name: 'Afaann Shaikh', hospitals: ['hv-desai'] },
+    { username: 'nilesh_k', password: 'Hvd@123', name: 'Nilesh Sabale', hospitals: ['kantalaxmi-shah'] },
+    { username: 'komal_k', password: 'Hvd@123', name: 'Komal Mane', hospitals: ['kantalaxmi-shah'] },
+    { username: 'komal_s', password: 'Hvd@123', name: 'Komal Mane', hospitals: ['shankarsheth-sable'] },
+    { username: 'abhishek', password: 'Hvd@123', name: 'Abhishek Gholap', hospitals: ['shankarsheth-sable'] },
+    { username: 'nilesh_s', password: 'Hvd@123', name: 'Nilesh Sabale', hospitals: ['shankarsheth-sable'] },
+
+    // add other users here, e.g. abhishek, pramod, afhaan, kalpesh, user, user1
   ];
 
   const handleSubmit = (e) => {
@@ -25,15 +38,17 @@ export default function Login() {
     const matchedUser = allowedUsers.find(
       (u) => u.username.toLowerCase() === form.username.trim().toLowerCase() && u.password === form.password
     );
+    const hospitalObj = hospitals.find((h) => h.code === form.hospital);
 
-    if (matchedUser && form.hospital) {
+    if (matchedUser && hospitalObj && matchedUser.hospitals.includes(form.hospital)) {
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('username', matchedUser.username);
       localStorage.setItem('displayName', matchedUser.name || matchedUser.username);
-      localStorage.setItem('selectedHospital', form.hospital);
+      localStorage.setItem('selectedHospital', hospitalObj.code);
+      localStorage.setItem('selectedHospitalName', hospitalObj.name);
       navigate('/dashboard', { replace: true });
     } else {
-      setError('Invalid credentials or hospital not selected');
+      setError('Invalid credentials, or you do not have access to this hospital');
     }
   };
 
@@ -82,8 +97,9 @@ export default function Login() {
                 required
               >
                 <option value="">Choose Location</option>
-                <option value="main">P.B.M.A H.V. Desai Hospital</option>
-  
+                {hospitals.map((h) => (
+                  <option key={h.code} value={h.code}>{h.name}</option>
+                ))}
               </select>
             </div>
 

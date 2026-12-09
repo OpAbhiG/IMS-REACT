@@ -1,20 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 
 export default function Profile() {
   const navigate = useNavigate();
-  const [hospital, setHospital] = useState("H.V. Desai Eye Hospital");
-
-  useEffect(() => {
-    const selected = localStorage.getItem('selectedHospital') || 'main';
-    const names = {
-      main: "P.B.M.A H.V. Desai Hospital",
-      solapur: "Shankarsheth Sable Eye Hospital Solapur",
-      'pune-east': "Pune East Vision Center"
-    };
-    setHospital(names[selected] || "H.V. Desai Eye Hospital");
-  }, []);
+  const [hospital] = useState(localStorage.getItem('selectedHospitalName') || '');
 
   const handleLogout = () => {
     if (window.confirm("Are you sure you want to logout?")) {
@@ -51,7 +41,7 @@ export default function Profile() {
                 </div>
               </div>
 
-              {/* <div className="row g-4 mb-5">
+              <div className="row g-4 mb-5">
                 <div className="col-md-6">
                   <div className="p-3 bg-light rounded-3 h-100">
                     <h6 className="text-muted mb-2">Hospital Branch</h6>
@@ -64,8 +54,7 @@ export default function Profile() {
                     <p className="fs-5 fw-semibold text-success mb-0">Full Access (Read/Write)</p>
                   </div>
                 </div>
-              </div> */}
-
+              </div>
 
               <div className="text-center border-top pt-4">
                 <button className="btn btn-danger px-5 py-3" onClick={handleLogout}>

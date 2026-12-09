@@ -1,3 +1,4 @@
+import { apiFetch } from '../api';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
@@ -27,11 +28,11 @@ const selectedCategory = searchParams.get("item");
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOption, setSortOption] = useState('name-asc'); // default: Item Name A-Z
 
-  const API_URL = import.meta.env.VITE_API_URL;
+  //const API_URL = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
     setLoading(true);
-    fetch(`${API_URL}/api/assets`)
+    apiFetch('/api/assets')
       .then(res => res.json())
       .then(data => {
         console.log("API Data:", data);
@@ -136,7 +137,7 @@ let filteredItems = allItems.filter(item => {
     if (!window.confirm("Delete item?")) return;
 
     try {
-      await fetch(`${API_URL}/api/assets/${item.id}`, {
+      apiFetch(`/api/assets/${item.id}`, {
         method: "DELETE"
       });
 
@@ -156,7 +157,7 @@ let filteredItems = allItems.filter(item => {
 
   const handleEditSave = async () => {
     try {
-      await fetch(`${API_URL}/api/assets/${selectedItem.id}`, {
+      apiFetch(`/api/assets/${selectedItem.id}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json"
@@ -195,7 +196,7 @@ let filteredItems = allItems.filter(item => {
         date: new Date().toISOString()
       };
 
-      await fetch(`${API_URL}/api/assets/${selectedItem.id}/relocate`, {
+      apiFetch(`/api/assets/${selectedItem.id}/relocate`, {
         method: "POST", // depends on backend
         headers: {
           "Content-Type": "application/json"
@@ -383,21 +384,21 @@ let filteredItems = allItems.filter(item => {
                           <button
                             className="btn btn-sm btn-info"
                             onClick={async () => {
-                              try {
-                                const res = await fetch(`${API_URL}/api/assets/${item.id}/relocations`);
-                                const data = await res.json();
+  try {
+    const res = await apiFetch(`/api/assets/${item.id}/relocations`);
+    const data = await res.json();
 
-                                setSelectedItem({
-                                  ...item,
-                                  relocateHistory: data
-                                });
+    setSelectedItem({
+      ...item,
+      relocateHistory: data
+    });
 
-                                setHistoryMode(true);
+    setHistoryMode(true);
 
-                              } catch (err) {
-                                console.error("History Fetch Error:", err);
-                              }
-                            }}
+  } catch (err) {
+    console.error("History Fetch Error:", err);
+  }
+}}
                           >
                             <i className="bi bi-clock-history"></i>
                           </button>
