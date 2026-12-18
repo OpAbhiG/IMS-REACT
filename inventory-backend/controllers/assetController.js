@@ -1,4 +1,6 @@
 const { Asset, Relocation } = require('../models');
+const fs = require('fs');
+const path = require('path');
 
 const findOwn = (req, id) => Asset.findOne({ where: { id, hospitalId: req.hospitalId } });
 
@@ -53,12 +55,37 @@ exports.updateAsset = async (req, res) => {
     const asset = await findOwn(req, req.params.id);
     if (!asset) return res.status(404).json({ error: 'Asset not found' });
 
-    const { itemName, model, serialNumber, username, price, vendor, invoice_no, buyDate, registered_on, extraDetails } = req.body;
-    await asset.update({ itemName, model, serialNumber, username, price, vendor, invoice_no, buyDate, registered_on, extraDetails });
+    const b = req.body;
+    const blankToNull = (v) => (v === '' || v === undefined ? null : v);
+
+    const updates = {
+      itemName: b.itemName,
+      model: b.model,
+      serialNumber: b.serialNumber,
+      username: b.username,
+      vendor: b.vendor,
+      invoice_no: b.invoice_no,
+      extraDetails: blankToNull(b.extraDetails),
+      price: blankToNull(b.price),
+      buyDate: blankToNull(b.buyDate),
+      registered_on: blankToNull(b.registered_on),
+    };
+    Object.keys(updates).forEach((k) => updates[k] === undefined && delete updates[k]);
+
+    const oldFile = asset.file;
+    if (req.file) updates.file = req.file.filename;
+
+    await asset.update(updates);
+
+    // remove the replaced file from disk
+    if (req.file && oldFile) {
+      fs.unlink(path.join('uploads', path.basename(oldFile)), () => {});
+    }
+
     res.json({ message: 'Asset updated successfully', asset });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Failed to update asset' });
+    res.status(500).json({ error: 'Failed to update asset', details: err.message });
   }
 };
 

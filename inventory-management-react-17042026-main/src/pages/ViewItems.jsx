@@ -4,14 +4,15 @@ import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 
 export default function ViewItems() {
-const [searchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
-const selectedCategory = searchParams.get("item");
+  const selectedCategory = searchParams.get("item");
   const [items, setItems] = useState({});
   const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [editMode, setEditMode] = useState(false);
+  const [editFile, setEditFile] = useState(null);
   const [relocateMode, setRelocateMode] = useState(false);
   const [historyMode, setHistoryMode] = useState(false);
 
@@ -26,22 +27,21 @@ const selectedCategory = searchParams.get("item");
 
   // Search & Sort
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortOption, setSortOption] = useState('name-asc'); // default: Item Name A-Z
+  const [sortOption, setSortOption] = useState('name-asc');
 
-  //const API_URL = import.meta.env.VITE_API_URL;
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   useEffect(() => {
     setLoading(true);
     apiFetch('/api/assets')
       .then(res => res.json())
       .then(data => {
-        console.log("API Data:", data);
-
-        // Convert array → your existing grouped format
         const grouped = {};
 
         data.forEach(item => {
-          const category = item.itemName || "Others"; // 👈 matches your backend
+          const category = item.itemName || "Others";
 
           if (!grouped[category]) {
             grouped[category] = [];
@@ -75,10 +75,10 @@ const selectedCategory = searchParams.get("item");
       });
   }, []);
 
-  const saveData = (data) => {
-    localStorage.setItem('items', JSON.stringify(data));
-    setItems(data);
-  };
+  // Go back to page 1 whenever the search, sort, category or page size changes
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, sortOption, selectedCategory, pageSize]);
 
   const allItems = [];
   Object.keys(items).forEach(cat => {
@@ -88,25 +88,21 @@ const selectedCategory = searchParams.get("item");
   });
 
   // Filter by search
-let filteredItems = allItems.filter(item => {
+  let filteredItems = allItems.filter(item => {
+    if (selectedCategory && item.name !== selectedCategory) {
+      return false;
+    }
 
-  if (
-    selectedCategory &&
-    item.name !== selectedCategory
-  ) {
-    return false;
-  }
+    const term = searchTerm.toLowerCase();
 
-  const term = searchTerm.toLowerCase();
-
-  return (
-    (item.name || '').toLowerCase().includes(term) ||
-    (item.model || '').toLowerCase().includes(term) ||
-    (item.serialNumber || '').toLowerCase().includes(term) ||
-    (item.user || '').toLowerCase().includes(term) ||
-    (item.vendor || '').toLowerCase().includes(term)
-  );
-});
+    return (
+      (item.name || '').toLowerCase().includes(term) ||
+      (item.model || '').toLowerCase().includes(term) ||
+      (item.serialNumber || '').toLowerCase().includes(term) ||
+      (item.user || '').toLowerCase().includes(term) ||
+      (item.vendor || '').toLowerCase().includes(term)
+    );
+  });
 
   // Sort based on dropdown selection
   filteredItems.sort((a, b) => {
@@ -119,29 +115,36 @@ let filteredItems = allItems.filter(item => {
         return (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0);
       case 'price-low':
         return (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
-      // case 'purchase-new':
-      //   return new Date(b.buyDate) - new Date(a.buyDate);
-      // case 'purchase-old':
-      //   return new Date(a.buyDate) - new Date(b.buyDate);
-      // case 'updated-new':
-      //   return new Date(b.updatedDate) - new Date(a.updatedDate);
-      // case 'updated-old':
-      //   return new Date(a.updatedDate) - new Date(b.updatedDate);
       default:
         return 0;
     }
   });
+
+  // Pagination calculations
+  const totalItems = filteredItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * pageSize;
+  const pagedItems = filteredItems.slice(startIndex, startIndex + pageSize);
+
+  // Shows up to 5 page numbers around the current page
+  const getPageNumbers = () => {
+    const pages = [];
+    const start = Math.max(1, currentPage - 2);
+    const end = Math.min(totalPages, currentPage + 2);
+    for (let p = start; p <= end; p++) pages.push(p);
+    return pages;
+  };
 
   // DELETE
   const handleDelete = async (item) => {
     if (!window.confirm("Delete item?")) return;
 
     try {
-      apiFetch(`/api/assets/${item.id}`, {
+      await apiFetch(`/api/assets/${item.id}`, {
         method: "DELETE"
       });
 
-      // Refresh data from backend
       window.location.reload();
     } catch (err) {
       console.error("Delete Error:", err);
@@ -152,52 +155,51 @@ let filteredItems = allItems.filter(item => {
   const openEdit = (item) => {
     setSelectedItem(item);
     setForm(item);
+    setEditFile(null);
     setEditMode(true);
   };
 
   const handleEditSave = async () => {
     try {
-      apiFetch(`/api/assets/${selectedItem.id}`, {
+      const formData = new FormData();
+      const add = (key, value) => formData.append(key, value ?? '');
+
+      add('itemName', form.name);
+      add('model', form.model);
+      add('serialNumber', form.serialNumber);
+      add('username', form.user);
+      add('vendor', form.vendor);
+      add('price', form.price);
+      add('invoice_no', form.invoice);
+      add('buyDate', form.buyDate);
+      add('registered_on', form.registeredDate);
+      add('extraDetails', form.extraDetails);
+      if (editFile) formData.append('file', editFile);
+
+      const res = await apiFetch(`/api/assets/${selectedItem.id}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          itemName: form.name,        // ✅ FIXED
-          model: form.model,
-          serialNumber: form.serialNumber,
-          username: form.user,
-          vendor: form.vendor,
-          price: form.price,
-          invoice_no: form.invoice,
-          buyDate: form.buyDate,
-          registered_on: form.registeredDate,
-          extraDetails: form.extraDetails,
-          updatedAt: new Date().toISOString()
-        })
+        body: formData
       });
 
+      if (!res.ok) {
+        alert("Update failed");
+        return;
+      }
+
       setEditMode(false);
+      setEditFile(null);
       window.location.reload();
 
     } catch (err) {
       console.error("Update Error:", err);
     }
   };
+
   // RELOCATE
   const handleRelocate = async () => {
     try {
-      const record = {
-        from: relocateForm.from,
-        to: relocateForm.to,
-        assignedTo: relocateForm.assignedTo,
-        reason: relocateForm.reason,
-        by: relocateForm.by,
-        date: new Date().toISOString()
-      };
-
-      apiFetch(`/api/assets/${selectedItem.id}/relocate`, {
-        method: "POST", // depends on backend
+      await apiFetch(`/api/assets/${selectedItem.id}/relocate`, {
+        method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
@@ -229,28 +231,9 @@ let filteredItems = allItems.filter(item => {
     });
     setRelocateMode(true);
   };
-  // const handleRelocate = () => {
-  //   const updated = { ...items };
-  //   const record = {
-  //     from: relocateForm.from,
-  //     to: relocateForm.to,
-  //     assignedTo: relocateForm.assignedTo,
-  //     reason: relocateForm.reason,
-  //     by: relocateForm.by,
-  //     date: new Date().toISOString()
-  //   };
-
-  //   const item = updated[selectedItem.category][selectedItem.index];
-  //   item.location = relocateForm.to;
-  //   item.relocateHistory = [...(item.relocateHistory || []), record];
-  //   item.updatedDate = new Date().toISOString();
-
-  //   saveData(updated);
-  //   setRelocateMode(false);
-  // };
 
   return (
-    <div className="container py-5">
+    <div className="container-fluid py-5 px-4">
 
       <PageHeader
         title="View Inventory Items"
@@ -282,126 +265,136 @@ let filteredItems = allItems.filter(item => {
                 <option value="name-desc">Item Name (Z-A)</option>
                 <option value="price-high">Price (High to Low)</option>
                 <option value="price-low">Price (Low to High)</option>
-                {/* <option value="purchase-new">Purchase Date (Newest)</option>
-                <option value="purchase-old">Purchase Date (Oldest)</option>
-                <option value="updated-new">Updated Date (Newest)</option>
-                <option value="updated-old">Updated Date (Oldest)</option> */}
               </select>
             </div>
           </div>
 
-          {/* TABLE */}
           {selectedCategory && (
-  <div className="alert alert-primary mb-3">
-    Showing Items for:
-    <strong> {selectedCategory}</strong>
-    {" "}({filteredItems.length} Items)
-  </div>
-)}
-          <div style={{ overflow: "auto", maxHeight: "500px" }}>
-            
-            <table className="table table-bordered table-hover text-nowrap">
+            <div className="alert alert-primary mb-3">
+              Showing Items for:
+              <strong> {selectedCategory}</strong>
+              {" "}({filteredItems.length} Items)
+            </div>
+          )}
+
+          {/* TABLE */}
+          <div style={{ overflow: "auto", maxHeight: "70vh" }}>
+            <table className="table table-hover align-middle mb-0">
               <thead className="table-light sticky-top">
                 <tr>
-                  <th>Index</th>
+                  <th style={{ width: 50 }}>#</th>
                   <th>Item</th>
-                  <th>Model</th>
-                  <th>Serial</th>
                   <th>User</th>
                   <th>Vendor</th>
-                  <th>Price</th>
-                  <th>Invoice</th>
-                  <th>Purchase</th>
-                  <th>Registered On</th>
+                  <th>Invoice / Price</th>
+                  <th>Dates</th>
                   <th>Notes</th>
-                  {/* <th>File</th>
-                  <th>Location</th>
-                  <th>Updated</th>
-                  <th>Relocate Count</th> */}
-                  <th>Actions</th>
+                  <th style={{ width: 200 }}>Actions</th>
                 </tr>
               </thead>
 
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan="16" className="text-center text-muted py-5">
+                    <td colSpan="8" className="text-center text-muted py-5">
                       <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                       Loading inventory items...
                     </td>
                   </tr>
                 ) : filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan="16" className="text-center text-muted py-4">
+                    <td colSpan="8" className="text-center text-muted py-4">
                       No data available
                     </td>
                   </tr>
                 ) : (
-                  filteredItems.map((item, i) => (
+                  pagedItems.map((item, i) => (
                     <tr key={item.id || i}>
-                      <td>{i + 1}</td>
-                      <td>{item.name}</td>
-                      <td>{item.model}</td>
-                      <td>{item.serialNumber}</td>
-                      <td>{item.user}</td>
-                      <td>{item.vendor || '-'}</td>
-                      <td>{item.price || '-'}</td>
-                      <td>{item.invoice || '-'}</td>
-                      <td>{item.buyDate || '-'}</td>
-                      <td>{item.registeredDate || '-'}</td>
-                      <td>{item.extraDetails || '-'}</td>
-
-                      {/* File */}
-                      {/* <td>
-                        {item.file ? (
-                          <button
-                            className="btn btn-sm btn-outline-secondary"
-                            onClick={() => window.open(item.file, "_blank")}
-                          >
-                            <i className="bi bi-file-earmark"></i> View
-                          </button>
-                        ) : '-'}
-                      </td>
-
-                      <td>{item.location || '-'}</td>
-                      <td>{item.updatedDate?.split('T')[0]}</td>
-                      <td>{item.relocateHistory?.length || 0}</td> */}
+                      <td className="text-muted">{startIndex + i + 1}</td>
 
                       <td>
-                        <div className="d-flex gap-1">
-                          <button className="btn btn-sm btn-outline-primary" onClick={() => openEdit(item)}>
+                        <div className="fw-semibold">{item.name}</div>
+                        <div className="small text-muted">{item.model}</div>
+                        <span className="badge bg-light text-dark border mt-1">
+                          SN: {item.serialNumber}
+                        </span>
+                      </td>
+
+                      <td>{item.user}</td>
+                      <td>{item.vendor || '-'}</td>
+
+                      <td>
+                        <div>{item.invoice || '-'}</div>
+                        <div className="small fw-semibold text-success">
+                          {item.price ? `₹ ${Number(item.price).toLocaleString('en-IN')}` : '-'}
+                        </div>
+                      </td>
+
+                      <td className="small">
+                        <div>
+                          <span className="text-muted">Purchased: </span>
+                          {item.buyDate ? String(item.buyDate).slice(0, 10) : '-'}
+                        </div>
+                        <div>
+                          <span className="text-muted">Registered: </span>
+                          {item.registeredDate ? String(item.registeredDate).slice(0, 10) : '-'}
+                        </div>
+                      </td>
+
+                      <td style={{ maxWidth: 200 }}>
+                        <div className="text-truncate" title={item.extraDetails || ''}>
+                          {item.extraDetails || '-'}
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="d-flex gap-1 flex-nowrap">
+                          <button className="btn btn-sm btn-outline-primary" title="Edit" onClick={() => openEdit(item)}>
                             <i className="bi bi-pencil"></i>
                           </button>
 
-                          <button className="btn btn-sm btn-danger" onClick={() => handleDelete(item)}>
+                          <button className="btn btn-sm btn-danger" title="Delete" onClick={() => handleDelete(item)}>
                             <i className="bi bi-trash"></i>
                           </button>
 
-                          <button className="btn btn-sm btn-warning" onClick={() => openRelocate(item)}>
+                          <button className="btn btn-sm btn-warning" title="Relocate" onClick={() => openRelocate(item)}>
                             <i className="bi bi-arrow-left-right"></i>
                           </button>
 
                           <button
                             className="btn btn-sm btn-info"
+                            title="History"
                             onClick={async () => {
-  try {
-    const res = await apiFetch(`/api/assets/${item.id}/relocations`);
-    const data = await res.json();
+                              try {
+                                const res = await apiFetch(`/api/assets/${item.id}/relocations`);
+                                const data = await res.json();
 
-    setSelectedItem({
-      ...item,
-      relocateHistory: data
-    });
+                                setSelectedItem({
+                                  ...item,
+                                  relocateHistory: data
+                                });
 
-    setHistoryMode(true);
+                                setHistoryMode(true);
 
-  } catch (err) {
-    console.error("History Fetch Error:", err);
-  }
-}}
+                              } catch (err) {
+                                console.error("History Fetch Error:", err);
+                              }
+                            }}
                           >
                             <i className="bi bi-clock-history"></i>
                           </button>
+
+                          {item.file && (
+                            <button
+                              className="btn btn-sm btn-outline-secondary"
+                              title="View file"
+                              onClick={() =>
+                                window.open(`${import.meta.env.VITE_API_URL}/uploads/${item.file}`, "_blank")
+                              }
+                            >
+                              <i className="bi bi-paperclip"></i>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -410,6 +403,52 @@ let filteredItems = allItems.filter(item => {
               </tbody>
             </table>
           </div>
+
+          {/* PAGINATION */}
+          {!loading && totalItems > 0 && (
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+              <div className="d-flex align-items-center gap-2">
+                <span className="text-muted small">Rows per page:</span>
+                <select
+                  className="form-select form-select-sm"
+                  style={{ width: 80 }}
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                >
+                  {[10, 25, 50, 100].map(n => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+                <span className="text-muted small ms-2">
+                  Showing {startIndex + 1}–{Math.min(startIndex + pageSize, totalItems)} of {totalItems}
+                </span>
+              </div>
+
+              <nav>
+                <ul className="pagination pagination-sm mb-0">
+                  <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
+                    <button className="page-link" onClick={() => setPage(1)}>«</button>
+                  </li>
+                  <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
+                    <button className="page-link" onClick={() => setPage(currentPage - 1)}>Prev</button>
+                  </li>
+
+                  {getPageNumbers().map(p => (
+                    <li key={p} className={`page-item ${p === currentPage ? 'active' : ''}`}>
+                      <button className="page-link" onClick={() => setPage(p)}>{p}</button>
+                    </li>
+                  ))}
+
+                  <li className={`page-item ${currentPage === totalPages ? 'disabled' : ''}`}>
+                    <button className="page-link" onClick={() => setPage(currentPage + 1)}>Next</button>
+                  </li>
+                  <li className={`page-item ${currentPage === totalPages ? 'disabled' : ''}`}>
+                    <button className="page-link" onClick={() => setPage(totalPages)}>»</button>
+                  </li>
+                </ul>
+              </nav>
+            </div>
+          )}
 
         </div>
       </div>
@@ -435,6 +474,28 @@ let filteredItems = allItems.filter(item => {
                     />
                   </div>
                 ))}
+
+                <div className="col-12">
+                  <label className="form-label">Upload File</label>
+                  {selectedItem?.file && (
+                    <div className="mb-2">
+                      <small className="text-muted">Current file: </small>
+                      <a
+                        href={`${import.meta.env.VITE_API_URL}/uploads/${selectedItem.file}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        View current file
+                      </a>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    className="form-control"
+                    onChange={(e) => setEditFile(e.target.files[0] || null)}
+                  />
+                  <small className="text-muted">Leave empty to keep the current file.</small>
+                </div>
               </div>
               <div className="mt-3 text-end">
                 <button className="btn btn-secondary me-2" onClick={() => setEditMode(false)}>Cancel</button>
