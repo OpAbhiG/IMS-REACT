@@ -21,7 +21,7 @@ export default function Login() {
     { username: 'komal', password: 'Hvd@123', name: 'Komal Mane', hospitals: ['hv-desai'] },
     { username: 'pramod', password: 'Hvd@123', name: 'Pramod Garad', hospitals: ['hv-desai'] },
     { username: 'kalpesh', password: 'Hvd@123', name: 'Kalpesh', hospitals: ['hv-desai'] },
-    { username: 'affan', password: 'Hvd@123', name: 'Afaann Shaikh', hospitals: ['hv-desai'] },
+    { username: 'affan', password: 'Hvd@123', name: 'Affan Shaikh', hospitals: ['hv-desai'] },
     { username: 'nilesh_k', password: 'Hvd@123', name: 'Nilesh Sabale', hospitals: ['kantalaxmi-shah'] },
     { username: 'komal_k', password: 'Hvd@123', name: 'Komal Mane', hospitals: ['kantalaxmi-shah'] },
     { username: 'komal_s', password: 'Hvd@123', name: 'Komal Mane', hospitals: ['shankarsheth-sable'] },
